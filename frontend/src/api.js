@@ -18,6 +18,7 @@ export const api = {
   health: () => request('/health'),
   getWarehouse: () => request('/warehouse'),
   updateWarehouse: (data) => request('/warehouse', { method: 'PUT', body: JSON.stringify(data) }),
+  planWarehouse: () => request('/warehouse/plan', { method: 'POST' }),
   listLocations: () => request('/locations'),
   saveLocation: (data) => request('/locations', { method: 'POST', body: JSON.stringify(data) }),
   updateLocation: (id, data) => request('/locations/' + id, { method: 'PUT', body: JSON.stringify(data) }),

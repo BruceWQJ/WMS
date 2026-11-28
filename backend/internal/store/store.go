@@ -11,6 +11,7 @@ import (
 
 	_ "modernc.org/sqlite"
 
+	"wms/backend/internal/layout"
 	"wms/backend/internal/model"
 )
 
@@ -527,4 +528,68 @@ func SeedWarehouse(db *sql.DB) (model.Warehouse, error) {
 		return model.Warehouse{}, err
 	}
 	return GetWarehouse(db)
+}
+
+// PlanWarehouse 按当前仓库尺寸调用布局算法，清空并重排库位与示例库存。
+// 历史订单随库位重建一并清除；返回更新后的仓库配置与全部库位。
+func PlanWarehouse(db *sql.DB) (model.Warehouse, []model.Location, error) {
+	wh, err := GetWarehouse(db)
+	if err != nil {
+		return wh, nil, err
+	}
+
+	tx, err := db.Begin()
+	if err != nil {
+		return wh, nil, err
+	}
+	defer tx.Rollback()
+
+	// 清除旧库位、库存与历史订单，再按新布局重建。
+	for _, table := range []string{"order_allocations", "order_items", "orders", "inventory", "location"} {
+		if _, err := tx.Exec("DELETE FROM " + table); err != nil {
+			return wh, nil, err
+		}
+	}
+	if _, err := tx.Exec(`UPDATE warehouse SET name=?, width=?, height=?, start_x=?, start_y=?, end_x=?, end_y=? WHERE id=?`,
+		wh.Name, wh.Width, wh.Height, wh.StartX, wh.StartY, wh.EndX, wh.EndY, wh.ID); err != nil {
+		return wh, nil, err
+	}
+
+	locs := layout.Plan(wh.Width, wh.Height, wh.StartX, wh.StartY)
+
+	insertLoc := `INSERT INTO location (x, y, storage_type, aisle_id, direction, picking_priority) VALUES (?, ?, ?, ?, ?, ?)`
+	insertInv := `INSERT INTO inventory (location_id, sku, quantity) VALUES (?, ?, ?)`
+	skus := []string{"SKU_A", "SKU_B", "SKU_C", "SKU_D", "SKU_E", "SKU_F"}
+
+	for _, l := range locs {
+		r, err := tx.Exec(insertLoc, l.X, l.Y, l.StorageType, nullIfEmpty(l.AisleID), l.Direction, l.PickingPriority)
+		if err != nil {
+			return wh, nil, err
+		}
+		locID, _ := r.LastInsertId()
+
+		// 预置示例库存：主 SKU 按坐标轮换，高架位偶数行追加一个副 SKU。
+		sku := skus[(l.X+l.Y)%len(skus)]
+		qty := 20 + ((l.X*7+l.Y*3)%5)*10
+		if _, err := tx.Exec(insertInv, locID, sku, qty); err != nil {
+			return wh, nil, err
+		}
+		if l.StorageType == "RACK" && l.Y%2 == 0 {
+			alt := skus[(l.X+l.Y+1)%len(skus)]
+			if _, err := tx.Exec(insertInv, locID, alt, 10+((l.X+l.Y)%4)*5); err != nil {
+				return wh, nil, err
+			}
+		}
+	}
+
+	if err := tx.Commit(); err != nil {
+		return wh, nil, err
+	}
+
+	updated, err := GetWarehouse(db)
+	if err != nil {
+		return updated, nil, err
+	}
+	list, err := ListLocations(db)
+	return updated, list, err
 }

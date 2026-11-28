@@ -64,7 +64,7 @@ async function loadData() {
   }
 }
 
-// 保存仓库网格配置（出入口固定为 0,0）
+// 保存仓库网格配置（出入口固定为 0,0）；空仓保存后自动按新尺寸规划分区
 async function saveWarehouse() {
   busy.value = true
   try {
@@ -78,6 +78,28 @@ async function saveWarehouse() {
       endX: 0,
       endY: 0
     })
+    if (locations.value.length === 0) {
+      await planLayout(false)
+    } else {
+      reset()
+    }
+  } catch (e) {
+    error.value = e.message
+  } finally {
+    busy.value = false
+  }
+}
+
+// 按当前网格尺寸自动规划地堆区与高架巷道；needConfirm 为 true 时先提示清空重排。
+async function planLayout(needConfirm = true) {
+  if (needConfirm && !confirm('自动规划分区将清空当前库位与订单，并按当前网格尺寸重新布局，是否继续？')) return
+  busy.value = true
+  try {
+    const data = await api.planWarehouse()
+    warehouse.value = data.warehouse
+    locations.value = data.locations
+    selected.value = null
+    result.value = null
     reset()
   } catch (e) {
     error.value = e.message
@@ -238,6 +260,7 @@ onUnmounted(stopTimer)
           </div>
           <div class="toolbar">
             <button :disabled="busy" @click="saveWarehouse">保存配置</button>
+            <button :disabled="busy" @click="planLayout()">自动规划分区</button>
             <span class="hint">出入口固定为 (0, 0)</span>
           </div>
         </div>

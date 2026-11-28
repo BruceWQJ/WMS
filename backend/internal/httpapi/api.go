@@ -53,6 +53,7 @@ func (a *App) routes() http.Handler {
 	mux.HandleFunc("POST /api/warehouse", a.handlePostWarehouse)
 	mux.HandleFunc("PUT /api/warehouse", a.handlePutWarehouse)
 	mux.HandleFunc("DELETE /api/warehouse", a.handleDeleteWarehouse)
+	mux.HandleFunc("POST /api/warehouse/plan", a.handlePlanWarehouse)
 
 	mux.HandleFunc("GET /api/locations", a.handleListLocations)
 	mux.HandleFunc("GET /api/locations/{id}", a.handleGetLocation)
@@ -119,6 +120,16 @@ func (a *App) handleDeleteWarehouse(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, reset)
+}
+
+// handlePlanWarehouse 按当前网格尺寸自动规划地堆区与高架巷道并重排库位。
+func (a *App) handlePlanWarehouse(w http.ResponseWriter, r *http.Request) {
+	wh, locs, err := store.PlanWarehouse(a.db)
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"warehouse": wh, "locations": locs})
 }
 
 func (a *App) handlePutWarehouse(w http.ResponseWriter, r *http.Request) {

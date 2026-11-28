@@ -22,6 +22,7 @@ WMS/
 │       ├── model/model.go            # 数据结构与请求/响应模型
 │       ├── store/store.go            # SQLite 连接、建表迁移、仓库/库位/库存数据访问与示例种子
 │       ├── route/route.go            # 网格建模、单行道约束 BFS、动线优化（Held-Karp / 贪心 + 局部改进）
+│       ├── layout/layout.go          # 自动分区规划：地堆区/高架巷道点位启发式布局与可达性自检
 │       ├── service/order.go          # 下单、优先级扣减分配、订单查询
 │       └── httpapi/api.go            # REST API 路由、HTTP 处理器与前端静态文件托管
 ├── frontend/                         # Vue 3 前端
@@ -195,8 +196,9 @@ go run .
 <h3 style="margin-top: 20px;margin-bottom: 12px;font-weight: bold;border-bottom: 2px solid rgb(239, 112, 96);font-size: 1.0em;"><span style="display: inline-block;background: rgb(139, 132, 156);color: rgb(255, 255, 255);padding: 3px 10px 1px;border-top-right-radius: 3px;border-top-left-radius: 3px;margin-right: 3px;">1. 仓库配置</span></h3>
 
 - 🏷 在右侧「仓库配置」中可修改仓库名称、宽度 X、高度 Y（范围 2–60）。
-- 🚪 出入口固定为起点 / 终点 `(0, 0)`，点击「保存配置」生效。
-- 🔄 「重新生成示例」按钮会清空当前库位与订单，重新写入内置示例仓库（20 × 20）。
+- 🚪 出入口固定为起点 / 终点 `(0, 0)`，点击「保存配置」生效；空仓保存后会自动按新尺寸规划分区。
+- 🧠 「自动规划分区」按钮按当前网格尺寸算法划分地堆区与高架巷道：近出入口及通道两侧划为 `FLOOR` 地堆区（双向通行、优先级 10），内部等间隔列布置 `RACK` 高架巷道（南北向单行、相邻巷道方向交替、优先级 5），并做连通性自检，保证规划出的库位均可到达。
+- ⚠️ 自动规划会清空现有库位与历史订单后重排；「重新生成示例」则恢复内置 20 × 20 示例仓库。
 
 <h3 style="margin-top: 20px;margin-bottom: 12px;font-weight: bold;border-bottom: 2px solid rgb(239, 112, 96);font-size: 1.0em;"><span style="display: inline-block;background: rgb(139, 132, 156);color: rgb(255, 255, 255);padding: 3px 10px 1px;border-top-right-radius: 3px;border-top-left-radius: 3px;margin-right: 3px;">2. 查看与编辑库位</span></h3>
 
@@ -259,6 +261,7 @@ go run .
 | POST | `/api/warehouse` | 新建仓库（已存在时返回提示） |
 | PUT | `/api/warehouse` | 更新仓库配置 |
 | DELETE | `/api/warehouse` | 重置仓库为默认 20×20 配置 |
+| POST | `/api/warehouse/plan` | 按当前网格尺寸自动规划地堆区与高架巷道并重排库位 |
 
 <h3 style="margin-top: 20px;margin-bottom: 12px;font-weight: bold;border-bottom: 2px solid rgb(239, 112, 96);font-size: 1.0em;"><span style="display: inline-block;background: rgb(139, 132, 156);color: rgb(255, 255, 255);padding: 3px 10px 1px;border-top-right-radius: 3px;border-top-left-radius: 3px;margin-right: 3px;">库位</span></h3>
 
