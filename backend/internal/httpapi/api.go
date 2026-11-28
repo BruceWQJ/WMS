@@ -45,6 +45,7 @@ func writeErr(w http.ResponseWriter, status int, msg string) {
 func (a *App) routes() http.Handler {
 	mux := http.NewServeMux()
 
+	// GET /api/health：服务健康检查，返回 status=ok。
 	mux.HandleFunc("GET /api/health", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 	})
@@ -90,6 +91,7 @@ func withCORS(next http.Handler) http.Handler {
 	})
 }
 
+// handleGetWarehouse 处理 GET /api/warehouse：获取当前仓库网格与出入口配置。
 func (a *App) handleGetWarehouse(w http.ResponseWriter, r *http.Request) {
 	wh, err := store.GetWarehouse(a.db)
 	if err != nil {
@@ -99,6 +101,7 @@ func (a *App) handleGetWarehouse(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, wh)
 }
 
+// handlePostWarehouse 处理 POST /api/warehouse：新建仓库，仓库已存在时返回错误。
 func (a *App) handlePostWarehouse(w http.ResponseWriter, r *http.Request) {
 	var wh model.Warehouse
 	if err := json.NewDecoder(r.Body).Decode(&wh); err != nil {
@@ -113,6 +116,7 @@ func (a *App) handlePostWarehouse(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, created)
 }
 
+// handleDeleteWarehouse 处理 DELETE /api/warehouse：将仓库重置为默认 20×20 配置。
 func (a *App) handleDeleteWarehouse(w http.ResponseWriter, r *http.Request) {
 	reset, err := store.ResetWarehouse(a.db)
 	if err != nil {
@@ -122,7 +126,7 @@ func (a *App) handleDeleteWarehouse(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, reset)
 }
 
-// handlePlanWarehouse 按当前网格尺寸自动规划地堆区与高架巷道并重排库位。
+// handlePlanWarehouse 处理 POST /api/warehouse/plan：按当前网格尺寸自动规划地堆区与高架巷道并重排库位。
 func (a *App) handlePlanWarehouse(w http.ResponseWriter, r *http.Request) {
 	wh, locs, err := store.PlanWarehouse(a.db)
 	if err != nil {
@@ -132,6 +136,7 @@ func (a *App) handlePlanWarehouse(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"warehouse": wh, "locations": locs})
 }
 
+// handlePutWarehouse 处理 PUT /api/warehouse：更新仓库名称、网格尺寸与出入口配置。
 func (a *App) handlePutWarehouse(w http.ResponseWriter, r *http.Request) {
 	var wh model.Warehouse
 	if err := json.NewDecoder(r.Body).Decode(&wh); err != nil {
@@ -146,6 +151,7 @@ func (a *App) handlePutWarehouse(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, updated)
 }
 
+// handleListLocations 处理 GET /api/locations：返回全部库位及其库存明细。
 func (a *App) handleListLocations(w http.ResponseWriter, r *http.Request) {
 	locs, err := store.ListLocations(a.db)
 	if err != nil {
@@ -155,6 +161,7 @@ func (a *App) handleListLocations(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, locs)
 }
 
+// handleGetLocation 处理 GET /api/locations/{id}：按 ID 查询单个库位及其库存。
 func (a *App) handleGetLocation(w http.ResponseWriter, r *http.Request) {
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil {
@@ -173,6 +180,7 @@ func (a *App) handleGetLocation(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, loc)
 }
 
+// handleCreateLocation 处理 POST /api/locations：新建库位，同一坐标冲突时覆盖更新。
 func (a *App) handleCreateLocation(w http.ResponseWriter, r *http.Request) {
 	var loc model.Location
 	if err := json.NewDecoder(r.Body).Decode(&loc); err != nil {
@@ -188,6 +196,7 @@ func (a *App) handleCreateLocation(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, saved)
 }
 
+// handleUpdateLocation 处理 PUT /api/locations/{id}：更新指定库位的属性与库存。
 func (a *App) handleUpdateLocation(w http.ResponseWriter, r *http.Request) {
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil {
@@ -212,6 +221,7 @@ func (a *App) handleUpdateLocation(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, saved)
 }
 
+// handleDeleteLocation 处理 DELETE /api/locations/{id}：删除指定库位及其库存。
 func (a *App) handleDeleteLocation(w http.ResponseWriter, r *http.Request) {
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil {
@@ -228,6 +238,7 @@ func (a *App) handleDeleteLocation(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
+// handleListInventory 处理 GET /api/inventory：返回全部库存明细（库位、SKU、数量）。
 func (a *App) handleListInventory(w http.ResponseWriter, r *http.Request) {
 	items, err := store.ListInventory(a.db)
 	if err != nil {
@@ -237,6 +248,7 @@ func (a *App) handleListInventory(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, items)
 }
 
+// handleSetInventory 处理 POST /api/inventory：写入或覆盖某库位单个 SKU 的库存数量。
 func (a *App) handleSetInventory(w http.ResponseWriter, r *http.Request) {
 	var item model.InventoryItem
 	if err := json.NewDecoder(r.Body).Decode(&item); err != nil {
@@ -250,6 +262,7 @@ func (a *App) handleSetInventory(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, item)
 }
 
+// handleSeed 处理 POST /api/seed：清空既有业务数据并重新写入内置示例仓库。
 func (a *App) handleSeed(w http.ResponseWriter, r *http.Request) {
 	wh, err := store.SeedWarehouse(a.db)
 	if err != nil {
@@ -264,6 +277,7 @@ func (a *App) handleSeed(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"warehouse": wh, "locations": locs})
 }
 
+// handleListOrders 处理 GET /api/orders：返回最近订单的摘要列表（最多 50 条）。
 func (a *App) handleListOrders(w http.ResponseWriter, r *http.Request) {
 	list, err := service.ListOrders(a.db)
 	if err != nil {
@@ -273,6 +287,7 @@ func (a *App) handleListOrders(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, list)
 }
 
+// handleCreateOrder 处理 POST /api/orders：提交拣料单，按优先级扣减库存并返回分配结果与动线。
 func (a *App) handleCreateOrder(w http.ResponseWriter, r *http.Request) {
 	var req model.CreateOrderRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
@@ -292,6 +307,7 @@ func (a *App) handleCreateOrder(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, resp)
 }
 
+// handleGetOrder 处理 GET /api/orders/{id}：查询指定订单的分配明细、缺货与动线。
 func (a *App) handleGetOrder(w http.ResponseWriter, r *http.Request) {
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil {
